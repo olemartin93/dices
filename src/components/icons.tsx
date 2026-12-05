@@ -35,10 +35,26 @@ export const SoundOffIcon = (p: IconProps): ReactNode => (
   </Icon>
 )
 
-export const ShakeIcon = (p: IconProps): ReactNode => (
+/** Phone with vibration lines. */
+export const HapticsOnIcon = (p: IconProps): ReactNode => (
   <Icon {...p}>
     <rect x="7" y="3" width="10" height="18" rx="2" />
     <path d="M3 8v8M21 8v8" />
+  </Icon>
+)
+
+export const HapticsOffIcon = (p: IconProps): ReactNode => (
+  <Icon {...p}>
+    <rect x="7" y="3" width="10" height="18" rx="2" />
+    <path d="m3 3 18 18" />
+  </Icon>
+)
+
+/** Tilted phone with motion arcs, for shake to roll. */
+export const ShakeIcon = (p: IconProps): ReactNode => (
+  <Icon {...p}>
+    <rect x="8" y="4" width="8" height="15" rx="1.5" transform="rotate(-18 12 11.5)" />
+    <path d="M4.5 6.5a8 8 0 0 0-1 7M19.5 10.5a8 8 0 0 1-1 7" />
   </Icon>
 )
 

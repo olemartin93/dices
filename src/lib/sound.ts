@@ -12,7 +12,7 @@ function getCtx(): AudioContext | null {
     if (Ctor === undefined) return null
     ctx = new Ctor()
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state !== 'running') void ctx.resume().catch(() => undefined)
   return ctx
 }
 
@@ -62,12 +62,55 @@ function tone(c: AudioContext, at: number, freq: number, dur: number, type: Osci
   osc.stop(at + dur + 0.05)
 }
 
-/** Call from inside a user gesture once so iOS unlocks audio. */
+interface AudioSessionApi {
+  type: string
+}
+
+/**
+ * On iPhone, web audio is muted by the ring/silent switch unless the page asks for "playback".
+ * The app has its own sound toggle, so while sound is on we ask for playback; when it is off we hand
+ * control back to the system.
+ */
+export function setSoundEnabled(enabled: boolean): void {
+  const session = (navigator as Navigator & { audioSession?: AudioSessionApi }).audioSession
+  if (session === undefined) return
+  try {
+    session.type = enabled ? 'playback' : 'auto'
+  } catch {
+    // Unsupported type on this browser; ignore.
+  }
+}
+
+/** Call from inside a user gesture so iOS lets the page play audio. */
 export function unlockAudio(): void {
-  getCtx()
+  const c = getCtx()
+  if (!c) return
+  // Playing a silent sample during a tap is what actually unlocks audio on older iOS versions.
+  const src = c.createBufferSource()
+  src.buffer = c.createBuffer(1, 1, c.sampleRate)
+  src.connect(c.destination)
+  src.start(0)
+}
+
+// iOS only unlocks audio on the end of a tap, and suspends it again when the app goes to the background,
+// so retry on every tap until the context is running.
+if (typeof window !== 'undefined') {
+  const retry = (): void => {
+    if (ctx === null || ctx.state !== 'running') unlockAudio()
+  }
+  window.addEventListener('touchend', retry, { passive: true })
+  window.addEventListener('click', retry)
 }
 
 export const sfx = {
+  /** Short rising chime when sound is switched on. */
+  enabled(): void {
+    const c = getCtx()
+    if (!c) return
+    const t = c.currentTime + 0.02
+    tone(c, t, 880, 0.18, 'triangle', 0.18)
+    tone(c, t + 0.09, 1318.5, 0.3, 'triangle', 0.16)
+  },
   /** Dice rattling in the hand / tumbling through the air. */
   rattle(durationMs: number, dice: number): void {
     const c = getCtx()

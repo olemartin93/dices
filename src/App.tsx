@@ -5,15 +5,23 @@ import type { DieDef, DieId, Verdict } from './dice/types'
 import { DiePicker } from './components/DiePicker'
 import { DieSlot, type Point } from './components/DieSlot'
 import { HistorySheet, type HistoryEntry } from './components/HistorySheet'
-import { HistoryIcon, InstallIcon, ShakeIcon, SoundOffIcon, SoundOnIcon } from './components/icons'
+import {
+  HapticsOffIcon,
+  HapticsOnIcon,
+  HistoryIcon,
+  InstallIcon,
+  ShakeIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+} from './components/icons'
 import { useElementSize, type Size } from './hooks/useElementSize'
 import { useInstallPrompt } from './hooks/useInstallPrompt'
 import { useParticles } from './hooks/useParticles'
 import { usePersistentState } from './hooks/usePersistentState'
 import { requestShakePermission, shakeSupported, useShake } from './hooks/useShake'
-import { vibrate } from './lib/haptics'
+import { haptic, tapTick, vibrate } from './lib/haptics'
 import { rollFace } from './lib/random'
-import { sfx, unlockAudio } from './lib/sound'
+import { setSoundEnabled, sfx, unlockAudio } from './lib/sound'
 
 type Phase = 'idle' | 'rolling' | 'landed'
 
@@ -28,6 +36,7 @@ interface Settings {
   readonly dieId: DieId
   readonly counts: Partial<Record<DieId, number>>
   readonly sound: boolean
+  readonly haptics: boolean
   readonly shake: boolean
 }
 
@@ -42,7 +51,7 @@ interface Flash {
   readonly color: string
 }
 
-const DEFAULT_SETTINGS: Settings = { dieId: 'd6', counts: {}, sound: true, shake: false }
+const DEFAULT_SETTINGS: Settings = { dieId: 'd6', counts: {}, sound: true, haptics: true, shake: false }
 const HISTORY_LIMIT = 50
 
 const clampCount = (n: number): number => Math.max(1, Math.min(MAX_DICE, Math.round(n)))
@@ -62,6 +71,7 @@ function parseSettings(raw: unknown): Settings | null {
     dieId: isDieId(dieId) ? dieId : DEFAULT_SETTINGS.dieId,
     counts,
     sound: typeof r['sound'] === 'boolean' ? r['sound'] : DEFAULT_SETTINGS.sound,
+    haptics: typeof r['haptics'] === 'boolean' ? r['haptics'] : DEFAULT_SETTINGS.haptics,
     shake: r['shake'] === true,
   }
 }
@@ -180,7 +190,7 @@ export default function App(): ReactNode {
     setRoll({ id, faces, phase: 'rolling', origin })
     setVerdict(null)
     if (settings.sound) sfx.rattle(IMPACT_MS, faces.length)
-    vibrate(8)
+    if (settings.haptics) vibrate(8)
 
     // Each die hits the table: sparks, a thud and a buzz.
     faces.forEach((face, i) => {
@@ -193,7 +203,7 @@ export default function App(): ReactNode {
           else sfx.land()
           if (max) sfx.sparkle()
         }
-        vibrate(max ? [18, 30, 18] : 14)
+        if (settings.haptics) vibrate(max ? [18, 30, 18] : 14)
         if (i === 0) restartAnimation(trayRef.current, 'animate-shake')
       })
     })
@@ -206,7 +216,7 @@ export default function App(): ReactNode {
           fx.current?.confetti([theme.glow, theme.light, '#fde047', '#ffffff', '#f472b6', '#60a5fa'])
           setFlash({ id, color: '#fde68a' })
           if (settings.sound) sfx.crit()
-          vibrate([30, 50, 30, 50, 120])
+          if (settings.haptics) vibrate([30, 50, 30, 50, 120])
         } else {
           faces.forEach((_, i) => {
             const p = slotCenter(i)
@@ -215,7 +225,7 @@ export default function App(): ReactNode {
           setFlash({ id, color: '#dc2626' })
           restartAnimation(trayRef.current, 'animate-shake-hard')
           if (settings.sound) sfx.fumble()
-          vibrate([200, 80, 300])
+          if (settings.haptics) vibrate([200, 80, 300])
         }
       })
     }
@@ -265,6 +275,11 @@ export default function App(): ReactNode {
     throwDice({ x: e.clientX, y: e.clientY })
   }
 
+  // iPhone only allows haptics at the end of a tap, so the roll's tick happens when the finger lifts.
+  const onTrayPointerUp = (e: PointerEvent<HTMLDivElement>): void => {
+    if (e.button === 0 && settings.haptics) tapTick()
+  }
+
   const resetDice = (nextDef: DieDef, nextCount: number): void => {
     cancelTimers()
     setVerdict(null)
@@ -275,20 +290,35 @@ export default function App(): ReactNode {
     const nextDef = DICE_BY_ID[id]
     setSettings((s) => ({ ...s, dieId: id }))
     resetDice(nextDef, settings.counts[id] ?? nextDef.defaultCount)
-    vibrate(5)
+    if (settings.haptics) haptic(5)
   }
 
   const changeCount = (n: number): void => {
     const next = clampCount(n)
     setSettings((s) => ({ ...s, counts: { ...s.counts, [def.id]: next } }))
     resetDice(def, next)
-    vibrate(5)
+    if (settings.haptics) haptic(5)
   }
 
   const toggleSound = (): void => {
+    const on = !settings.sound
+    setSoundEnabled(on)
     unlockAudio()
-    setSettings((s) => ({ ...s, sound: !s.sound }))
+    if (on) sfx.enabled()
+    setSettings((s) => ({ ...s, sound: on }))
   }
+
+  const toggleHaptics = (): void => {
+    const on = !settings.haptics
+    // A double buzz confirms that haptics are on. (On iPhone it is a single tick.)
+    if (on) haptic([25, 60, 25])
+    setSettings((s) => ({ ...s, haptics: on }))
+  }
+
+  // Keep the iPhone audio session in step with the saved sound setting.
+  useEffect(() => {
+    setSoundEnabled(settings.sound)
+  }, [settings.sound])
 
   const toggleShake = async (): Promise<void> => {
     if (shakeOn) {
@@ -345,6 +375,15 @@ export default function App(): ReactNode {
           )}
           <button
             type="button"
+            aria-label={settings.haptics ? 'Turn off vibration' : 'Turn on vibration'}
+            aria-pressed={settings.haptics}
+            onClick={toggleHaptics}
+            className={headerButton}
+          >
+            {settings.haptics ? <HapticsOnIcon /> : <HapticsOffIcon />}
+          </button>
+          <button
+            type="button"
             aria-label={settings.sound ? 'Mute sounds' : 'Unmute sounds'}
             onClick={toggleSound}
             className={headerButton}
@@ -364,6 +403,7 @@ export default function App(): ReactNode {
         tabIndex={-1}
         aria-label={`Roll ${count} ${def.label}`}
         onPointerDown={onTrayPointerDown}
+        onPointerUp={onTrayPointerUp}
         className="relative z-0 flex flex-1 touch-none flex-col items-center justify-center px-3"
       >
         <div className="flex h-28 flex-col items-center justify-end pb-6 text-center">
