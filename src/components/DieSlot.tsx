@@ -44,28 +44,30 @@ export function DieSlot({ def, face, index, rollId, rolling, landed, origin, siz
   const sparkle = landed && def.isMaxFace(face)
   const glow = def.theme.glow
 
+  // No CSS `filter` here: on iOS Safari a filter on top of 3D-transformed content draws a dark rectangle
+  // behind the die while it moves. Shadows and glows are plain gradients instead.
   return (
     <div ref={slot} className="relative" style={{ width: size, height: size }}>
       <div
-        className={`absolute -bottom-[14%] left-[10%] h-[18%] w-[80%] rounded-[50%] bg-black blur-md ${rolling ? 'animate-shadow' : 'opacity-60'}`}
-        style={{ animationDelay: `${delayMs}ms` }}
+        className={`absolute -bottom-[16%] left-[6%] h-[24%] w-[88%] rounded-[50%] ${rolling ? 'animate-shadow' : 'opacity-60'}`}
+        style={{
+          animationDelay: `${delayMs}ms`,
+          background: 'radial-gradient(closest-side, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 55%, transparent)',
+        }}
       />
       <div
         ref={tosser}
-        className={`size-full ${rolling ? 'animate-toss' : ''}`}
+        className={`relative size-full ${rolling ? 'animate-toss' : ''}`}
         style={{ animationDelay: `${delayMs}ms` }}
       >
-        <div
-          key={sparkle ? `glow-${rollId}` : 'plain'}
-          className={`size-full transition-[filter] duration-500 ${sparkle ? 'animate-glow' : ''}`}
-          style={{
-            filter: sparkle
-              ? `drop-shadow(0 0 ${size * 0.12}px ${glow}) drop-shadow(0 0 ${size * 0.04}px ${glow})`
-              : `drop-shadow(0 ${size * 0.05}px ${size * 0.06}px rgba(0,0,0,0.45))`,
-          }}
-        >
-          <DieBody def={def} face={face} index={index} rollId={rollId} rolling={rolling} size={size} delayMs={delayMs} />
-        </div>
+        {sparkle && (
+          <div
+            key={`halo-${rollId}`}
+            className="pointer-events-none absolute -inset-[30%] animate-halo rounded-full"
+            style={{ background: `radial-gradient(closest-side, ${glow}aa, ${glow}33 55%, transparent)` }}
+          />
+        )}
+        <DieBody def={def} face={face} index={index} rollId={rollId} rolling={rolling} size={size} delayMs={delayMs} />
       </div>
     </div>
   )

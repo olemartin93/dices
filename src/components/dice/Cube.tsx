@@ -3,8 +3,9 @@ import { hash } from '../../lib/random'
 import { IMPACT_MS } from '../../dice/timing'
 import type { DieTheme } from '../../dice/types'
 import type { DieBodyProps } from './types'
+import { apply, chain, deg, dot, normalize, rotX, rotY, rotZ, type Vec3 } from '../../lib/vec'
 
-/** Cube rotation that brings each face to the front. */
+/** Cube rotation that brings each face to the front (an extra rotateX(90deg) then turns the front to the top). */
 const FACE_ROTATION: Readonly<Record<number, { x: number; y: number }>> = {
   1: { x: 0, y: 0 },
   2: { x: 0, y: -90 },
@@ -14,15 +15,20 @@ const FACE_ROTATION: Readonly<Record<number, { x: number; y: number }>> = {
   6: { x: 0, y: 180 },
 }
 
-/** Where each face sits on the cube (opposite faces add up to 7). */
-const FACE_PLACEMENT: readonly (readonly [number, string])[] = [
-  [1, 'rotateY(0deg)'],
-  [6, 'rotateY(180deg)'],
-  [2, 'rotateY(90deg)'],
-  [5, 'rotateY(-90deg)'],
-  [3, 'rotateX(90deg)'],
-  [4, 'rotateX(-90deg)'],
+/** Where each face sits on the cube (opposite faces add up to 7), and which way it points. */
+const FACE_PLACEMENT: readonly (readonly [number, string, Vec3])[] = [
+  [1, 'rotateY(0deg)', [0, 0, 1]],
+  [6, 'rotateY(180deg)', [0, 0, -1]],
+  [2, 'rotateY(90deg)', [1, 0, 0]],
+  [5, 'rotateY(-90deg)', [-1, 0, 0]],
+  [3, 'rotateX(90deg)', [0, -1, 0]],
+  [4, 'rotateX(-90deg)', [0, 1, 0]],
 ]
+
+/** Camera looks down onto the table, so the face on top (the result) is the biggest and brightest. */
+const TILT = 42
+const YAW = 40
+const LIGHT = normalize([-0.45, -1, 0.7])
 
 const PIP_CELLS: Readonly<Record<number, readonly number[]>> = {
   1: [4],
@@ -77,9 +83,13 @@ export function Cube({ def, face, index, rollId, rolling, size, delayMs }: DieBo
   const { theme } = def
 
   const cubeStyle: CSSProperties = {
-    transform: `rotateX(-24deg) rotateY(28deg) rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`,
+    transform: `rotateX(${-TILT}deg) rotateY(${YAW}deg) rotateX(90deg) rotateZ(${z}deg) rotateX(${x}deg) rotateY(${y}deg)`,
     transition: rolling ? `transform ${IMPACT_MS}ms cubic-bezier(0.2, 0.65, 0.3, 1) ${delayMs}ms` : 'none',
   }
+
+  // Light each face for the pose it lands in: the top face is brightest, the sides are in shade.
+  const pose = chain(rotX(deg(-TILT)), rotY(deg(YAW)), rotX(deg(90)), rotZ(deg(z)), rotX(deg(x)), rotY(deg(y)))
+  const shadeTransition = `opacity 300ms ease-out ${rolling ? delayMs + IMPACT_MS - 220 : 0}ms`
 
   const faceStyle = (placement: string): CSSProperties => ({
     transform: `${placement} translateZ(${half}px)`,
@@ -98,15 +108,22 @@ export function Cube({ def, face, index, rollId, rolling, size, delayMs }: DieBo
             style={{ transform: t, backgroundColor: theme.dark }}
           />
         ))}
-        {FACE_PLACEMENT.map(([n, placement]) => (
-          <div key={n} className="absolute inset-0 rounded-[18%]" style={faceStyle(placement)}>
-            {def.shape === 'pips' ? (
-              <Pips n={n} theme={theme} />
-            ) : (
-              <FateSymbol symbol={def.display(n)} theme={theme} size={size} />
-            )}
-          </div>
-        ))}
+        {FACE_PLACEMENT.map(([n, placement, normal]) => {
+          const light = Math.max(0, dot(apply(pose, normal), LIGHT))
+          return (
+            <div key={n} className="absolute inset-0 rounded-[18%]" style={faceStyle(placement)}>
+              {def.shape === 'pips' ? (
+                <Pips n={n} theme={theme} />
+              ) : (
+                <FateSymbol symbol={def.display(n)} theme={theme} size={size} />
+              )}
+              <div
+                className="pointer-events-none absolute inset-0 rounded-[inherit] bg-black"
+                style={{ opacity: 0.5 * (1 - light), transition: shadeTransition }}
+              />
+            </div>
+          )
+        })}
       </div>
     </div>
   )

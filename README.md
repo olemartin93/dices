@@ -20,7 +20,7 @@ Roll up to 8 dice at once. The app shows the total and adds each roll to the his
 ## Effects
 
 - Dice are thrown from where your finger touches and bounce when they land
-- 3D tumbling cubes and coins, spinning polyhedral dice with flickering numbers
+- Real 3D dice that tumble and land with the result on top (on a d4, the number at the top corner)
 - Sparks and a shockwave on impact, a glow on max rolls
 - Confetti and a banner for critical hits, embers and a screen shake for fumbles
 - Sound effects made with Web Audio (no audio files) and vibration on Android

@@ -314,9 +314,10 @@ export default function App(): ReactNode {
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-[#07070d] text-white">
       {/* Coloured ambient glow that follows the selected die. */}
+      {/* A gradient rather than a blur filter: big blurred layers glitch on iOS Safari while dice animate. */}
       <div
-        className="pointer-events-none absolute top-[38%] left-1/2 size-[130vmin] -translate-1/2 rounded-full opacity-25 blur-[90px] transition-colors duration-700"
-        style={{ backgroundColor: def.theme.glow }}
+        className="pointer-events-none absolute top-[38%] left-1/2 size-[150vmin] -translate-1/2 rounded-full opacity-30"
+        style={{ background: `radial-gradient(closest-side, ${def.theme.glow}, ${def.theme.glow}66 35%, transparent)` }}
       />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.7)_100%)]" />
 
