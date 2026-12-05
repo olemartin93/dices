@@ -23,7 +23,8 @@ Roll up to 8 dice at once. The app shows the total and adds each roll to the his
 - Real 3D dice that tumble and land with the result on top (on a d4, the number at the top corner)
 - Sparks and a shockwave on impact, a glow on max rolls
 - Confetti and a banner for critical hits, embers and a screen shake for fumbles
-- Sound effects made with Web Audio (no audio files) and vibration on Android
+- Sound effects made with Web Audio (no audio files). They play with the iPhone's silent switch on too; use the speaker button to mute
+- Vibration, with an on/off button: full patterns on Android, a haptic tick on iPhone (iOS 18+) when you tap
 - Shake to roll (on iPhone, tap the phone icon to allow motion access)
 
 ## Install on your phone
